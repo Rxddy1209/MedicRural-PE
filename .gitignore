@@ -1,21 +1,21 @@
+# Java
+*.class
+*.jar
+*.war
+
+# Maven
+target/
+
 # NetBeans
 /nbproject/private/
 /build/
 /dist/
-/nbdist/
-/nbactions.xml
+/nbbuild/
 
-# Maven
-/target/
-
-# Archivos temporales
-*.log
-*.class
-
-# Configuración local
+# IDE
 .idea/
 .vscode/
 
-# Sistema operativo
+# Sistema
 .DS_Store
 Thumbs.db
