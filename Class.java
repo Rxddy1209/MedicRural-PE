@@ -1,53 +1,43 @@
 
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.GridLayout;
 import java.util.List;
+
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.table.DefaultTableModel;
 
 public class MedicRuralGUI extends JFrame {
 
     private final MedicRuralPE.GestorInventario gestor;
-    private JTable tabla;
-    private DefaultTableModel modelo;
+    private final DefaultTableModel modelo;
+    private final JTable tabla;
 
     public MedicRuralGUI() {
 
         gestor = MedicRuralPE.GestorInventario.obtenerInstancia();
 
-        setTitle("MedicRural-PE | Sistema de Inventario Médico");
-        setSize(1050, 650);
+        setTitle("MedicRural-PE - Gestión de Inventario");
+        setSize(1000, 600);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        construirInterfaz();
-        mostrarInventario();
-    }
-
-    private void construirInterfaz() {
-
-        setLayout(new BorderLayout(10, 10));
-
-        // Encabezado
-        JLabel titulo = new JLabel(
-                "MEDICRURAL-PE - INVENTARIO MÉDICO",
-                SwingConstants.CENTER
-        );
-
-        titulo.setFont(new Font("Arial", Font.BOLD, 23));
-        titulo.setForeground(Color.WHITE);
-        titulo.setOpaque(true);
-        titulo.setBackground(new Color(25, 75, 115));
-        titulo.setBorder(BorderFactory.createEmptyBorder(20, 10, 20, 10));
-
-        add(titulo, BorderLayout.NORTH);
-
-        // Tabla de inventario
         modelo = new DefaultTableModel(
                 new String[]{
-                    "Código", "Producto", "Stock",
-                    "Stock mínimo", "Vencimiento", "Tipo", "Estado"
-                }, 0
-        ) {
+                    "Código",
+                    "Nombre",
+                    "Stock",
+                    "Stock mínimo",
+                    "Vencimiento",
+                    "Tipo",
+                    "Estado"
+                }, 0) {
+
             @Override
             public boolean isCellEditable(int fila, int columna) {
                 return false;
@@ -55,343 +45,432 @@ public class MedicRuralGUI extends JFrame {
         };
 
         tabla = new JTable(modelo);
-        tabla.setRowHeight(27);
-        tabla.getTableHeader().setFont(
-                new Font("Arial", Font.BOLD, 12)
-        );
 
-        JScrollPane desplazamiento = new JScrollPane(tabla);
-        add(desplazamiento, BorderLayout.CENTER);
+        JPanel panelBotones = new JPanel(
+                new GridLayout(2, 4, 8, 8));
 
-        // Panel de botones
-        JPanel panelBotones = new JPanel(new GridLayout(4, 2, 10, 10));
-        panelBotones.setBorder(
-                BorderFactory.createEmptyBorder(10, 15, 15, 15)
-        );
+        JButton btnRegistrar =
+                new JButton("Registrar producto");
 
-        agregarBoton(panelBotones, "Registrar producto",
-                e -> registrarProducto());
+        JButton btnConsultar =
+                new JButton("Consultar inventario");
 
-        agregarBoton(panelBotones, "Ver inventario",
-                e -> mostrarInventario());
+        JButton btnModificar =
+                new JButton("Modificar stock");
 
-        agregarBoton(panelBotones, "Modificar stock",
-                e -> modificarStock());
+        JButton btnEntrada =
+                new JButton("Registrar entrada");
 
-        agregarBoton(panelBotones, "Registrar entrada",
-                e -> registrarEntrada());
+        JButton btnSalida =
+                new JButton("Registrar salida");
 
-        agregarBoton(panelBotones, "Registrar salida",
-                e -> registrarSalida());
+        JButton btnEliminar =
+                new JButton("Eliminar producto");
 
-        agregarBoton(panelBotones, "Alertas de stock",
-                e -> mostrarAlertas());
+        JButton btnAlertas =
+                new JButton("Ver alertas");
 
-        agregarBoton(panelBotones, "Próximos a vencer",
-                e -> mostrarVencimientos());
+        JButton btnReporte =
+                new JButton("Reporte general");
 
-        agregarBoton(panelBotones, "Reporte general",
-                e -> mostrarReporte());
+        panelBotones.add(btnRegistrar);
+        panelBotones.add(btnConsultar);
+        panelBotones.add(btnModificar);
+        panelBotones.add(btnEntrada);
+        panelBotones.add(btnSalida);
+        panelBotones.add(btnEliminar);
+        panelBotones.add(btnAlertas);
+        panelBotones.add(btnReporte);
 
-        add(panelBotones, BorderLayout.SOUTH);
+        add(panelBotones, BorderLayout.NORTH);
+        add(new JScrollPane(tabla), BorderLayout.CENTER);
+
+        btnRegistrar.addActionListener(e -> registrarProducto());
+        btnConsultar.addActionListener(e -> mostrarInventario());
+        btnModificar.addActionListener(e -> modificarStock());
+        btnEntrada.addActionListener(e -> registrarEntrada());
+        btnSalida.addActionListener(e -> registrarSalida());
+        btnEliminar.addActionListener(e -> eliminarProducto());
+        btnAlertas.addActionListener(e -> mostrarAlertas());
+        btnReporte.addActionListener(e -> mostrarReporte());
+
+        mostrarInventario();
     }
 
-    // Crea botones y conecta sus eventos.
-    private void agregarBoton(
-            JPanel panel,
-            String texto,
-            java.awt.event.ActionListener accion) {
+    // ================= REGISTRAR PRODUCTO =================
 
-        JButton boton = new JButton(texto);
-
-        boton.setFont(new Font("Arial", Font.BOLD, 13));
-        boton.setBackground(new Color(225, 238, 248));
-        boton.setFocusPainted(false);
-        boton.addActionListener(accion);
-
-        panel.add(boton);
-    }
-
-    // Registra un nuevo medicamento o insumo.
     private void registrarProducto() {
 
         try {
-            String codigo = pedirTexto("Ingrese el código:");
+            String codigo = pedirTexto(
+                    "Ingrese el código del producto:");
+
             if (codigo == null) return;
 
-            String nombre = pedirTexto("Ingrese el nombre:");
+            String nombre = pedirTexto(
+                    "Ingrese el nombre del producto:");
+
             if (nombre == null) return;
 
-            Integer stock = pedirNumero("Stock inicial:", 0);
+            Integer stock = pedirNumero(
+                    "Ingrese el stock inicial:");
+
             if (stock == null) return;
 
-            Integer minimo = pedirNumero("Stock mínimo:", 0);
+            Integer minimo = pedirNumero(
+                    "Ingrese el stock mínimo:");
+
             if (minimo == null) return;
 
-            String fecha = pedirTexto(
-                    "Fecha de vencimiento (AAAA-MM-DD):"
-            );
-            if (fecha == null) return;
+            String vencimiento = pedirTexto(
+                    "Ingrese el vencimiento (AAAA-MM-DD):");
+
+            if (vencimiento == null) return;
 
             String tipo = pedirTexto(
-                    "Tipo (Medicamento/Insumo médico):"
-            );
-            if (tipo == null) return;
+                    "Ingrese el tipo de producto:");
 
-            if (tipo.trim().isEmpty()) {
-                tipo = "Medicamento";
-            }
+            if (tipo == null) return;
 
             MedicRuralPE.Medicamento nuevo =
                     MedicRuralPE.MedicamentoFactory.crearMedicamento(
-                            codigo, nombre, stock, minimo, fecha, tipo
-                    );
+                            codigo, nombre, stock, minimo,
+                            vencimiento, tipo);
 
-            gestor.agregar(nuevo);
+            boolean agregado = gestor.agregar(nuevo);
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Producto registrado correctamente."
-            );
+            if (agregado) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Producto registrado correctamente.");
 
-            mostrarInventario();
+                mostrarInventario();
 
-        } catch (RuntimeException ex) {
-            mostrarError(ex);
+            } else {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Ya existe un producto con ese código.");
+            }
+
+        } catch (Exception e) {
+            mostrarError(e);
         }
     }
 
-    // Muestra todos los productos.
+    // ================= CONSULTAR INVENTARIO =================
+
     private void mostrarInventario() {
-        mostrarTabla(gestor.listar());
-    }
-
-    // Modifica el stock total.
-    private void modificarStock() {
-
-        try {
-            String codigo = pedirTexto("Código del producto:");
-            if (codigo == null) return;
-
-            Integer cantidad = pedirNumero(
-                    "Ingrese la nueva cantidad:", 0
-            );
-
-            if (cantidad == null) return;
-
-            MedicRuralPE.Medicamento producto =
-                    gestor.actualizar(codigo, cantidad);
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Stock actualizado.\nEstado: "
-                    + producto.verificarStock()
-            );
-
-            mostrarInventario();
-
-        } catch (RuntimeException ex) {
-            mostrarError(ex);
-        }
-    }
-
-    // Registra el ingreso de productos.
-    private void registrarEntrada() {
-
-        try {
-            String codigo = pedirTexto("Código del producto:");
-            if (codigo == null) return;
-
-            Integer cantidad = pedirNumero(
-                    "Cantidad que ingresa:", 1
-            );
-
-            if (cantidad == null) return;
-
-            MedicRuralPE.Medicamento producto =
-                    gestor.entrada(codigo, cantidad);
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Entrada registrada.\nStock actual: "
-                    + producto.getStock()
-            );
-
-            mostrarInventario();
-
-        } catch (RuntimeException ex) {
-            mostrarError(ex);
-        }
-    }
-
-    // Registra la salida de productos.
-    private void registrarSalida() {
-
-        try {
-            String codigo = pedirTexto("Código del producto:");
-            if (codigo == null) return;
-
-            Integer cantidad = pedirNumero(
-                    "Cantidad que sale:", 1
-            );
-
-            if (cantidad == null) return;
-
-            MedicRuralPE.Medicamento producto =
-                    gestor.salida(codigo, cantidad);
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Salida registrada.\nStock actual: "
-                    + producto.getStock()
-            );
-
-            mostrarInventario();
-
-        } catch (RuntimeException ex) {
-            mostrarError(ex);
-        }
-    }
-
-    // Muestra los productos con stock bajo o agotado.
-    private void mostrarAlertas() {
-
-        List<MedicRuralPE.Medicamento> bajos =
-                MedicRuralPE.Reporte.stockBajo(gestor.listar());
-
-        List<MedicRuralPE.Medicamento> agotados =
-                MedicRuralPE.Reporte.agotados(gestor.listar());
-
-        java.util.ArrayList<MedicRuralPE.Medicamento> resultados =
-                new java.util.ArrayList<>();
-
-        resultados.addAll(bajos);
-        resultados.addAll(agotados);
-
-        mostrarTabla(resultados);
-    }
-
-    // Muestra los productos próximos a vencer.
-    private void mostrarVencimientos() {
-
-        List<MedicRuralPE.Medicamento> productos =
-                MedicRuralPE.Reporte.proximosAVencer(
-                        gestor.listar()
-                );
-
-        mostrarTabla(productos);
-    }
-
-    // Genera el reporte general.
-    private void mostrarReporte() {
-
-        int total = gestor.listar().size();
-
-        int bajos = MedicRuralPE.Reporte.stockBajo(
-                gestor.listar()
-        ).size();
-
-        int agotados = MedicRuralPE.Reporte.agotados(
-                gestor.listar()
-        ).size();
-
-        int vencimientos = MedicRuralPE.Reporte.proximosAVencer(
-                gestor.listar()
-        ).size();
-
-        String riesgo = gestor.getEstablecimiento()
-                .calcularRiesgo();
-
-        String mensaje =
-                "========== REPORTE GENERAL ==========\n\n"
-                + "Total de productos: " + total + "\n"
-                + "Stock bajo: " + bajos + "\n"
-                + "Productos agotados: " + agotados + "\n"
-                + "Próximos a vencer: " + vencimientos + "\n"
-                + "Riesgo del establecimiento: " + riesgo;
-
-        JOptionPane.showMessageDialog(
-                this,
-                mensaje,
-                "Reporte de MedicRural-PE",
-                JOptionPane.INFORMATION_MESSAGE
-        );
-
-    }
-
-    // Actualiza visualmente la tabla.
-    private void mostrarTabla(
-            List<MedicRuralPE.Medicamento> productos) {
 
         modelo.setRowCount(0);
 
-        for (MedicRuralPE.Medicamento producto : productos) {
+        List<MedicRuralPE.Medicamento> lista = gestor.listar();
+
+        for (MedicRuralPE.Medicamento medicamento : lista) {
 
             modelo.addRow(new Object[]{
-                producto.getCodigo(),
-                producto.getNombre(),
-                producto.getStock(),
-                producto.getStockMinimo(),
-                producto.getVencimiento(),
-                producto.getTipo(),
-                producto.verificarStock()
+                medicamento.getCodigo(),
+                medicamento.getNombre(),
+                medicamento.getStock(),
+                medicamento.getStockMinimo(),
+                medicamento.getVencimiento(),
+                medicamento.getTipo(),
+                medicamento.verificarStock()
             });
         }
     }
 
-    // Solicita un texto al usuario.
+    // ================= MODIFICAR STOCK =================
+
+    private void modificarStock() {
+
+        String codigo = pedirTexto(
+                "Ingrese el código del producto:");
+
+        if (codigo == null) return;
+
+        MedicRuralPE.Medicamento medicamento =
+                gestor.buscar(codigo);
+
+        if (medicamento == null) {
+            mostrarNoEncontrado();
+            return;
+        }
+
+        Integer cantidad = pedirNumero(
+                "Ingrese el nuevo stock:");
+
+        if (cantidad == null) return;
+
+        try {
+            gestor.actualizar(codigo, cantidad);
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Stock actualizado correctamente.");
+
+            mostrarInventario();
+
+        } catch (Exception e) {
+            mostrarError(e);
+        }
+    }
+
+    // ================= REGISTRAR ENTRADA =================
+
+    private void registrarEntrada() {
+
+        String codigo = pedirTexto(
+                "Ingrese el código del producto:");
+
+        if (codigo == null) return;
+
+        Integer cantidad = pedirNumero(
+                "Ingrese la cantidad que ingresará:");
+
+        if (cantidad == null) return;
+
+        try {
+            MedicRuralPE.Medicamento resultado =
+                    gestor.entrada(codigo, cantidad);
+
+            if (resultado == null) {
+                mostrarNoEncontrado();
+                return;
+            }
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Entrada registrada correctamente.");
+
+            mostrarInventario();
+
+        } catch (Exception e) {
+            mostrarError(e);
+        }
+    }
+
+    // ================= REGISTRAR SALIDA =================
+
+    private void registrarSalida() {
+
+        String codigo = pedirTexto(
+                "Ingrese el código del producto:");
+
+        if (codigo == null) return;
+
+        Integer cantidad = pedirNumero(
+                "Ingrese la cantidad que saldrá:");
+
+        if (cantidad == null) return;
+
+        try {
+            MedicRuralPE.Medicamento resultado =
+                    gestor.salida(codigo, cantidad);
+
+            if (resultado == null) {
+                mostrarNoEncontrado();
+                return;
+            }
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Salida registrada correctamente.");
+
+            mostrarInventario();
+
+        } catch (Exception e) {
+            mostrarError(e);
+        }
+    }
+
+    // ================= ELIMINAR PRODUCTO =================
+
+    private void eliminarProducto() {
+
+        String codigo = pedirTexto(
+                "Ingrese el código del producto que desea eliminar:");
+
+        if (codigo == null) return;
+
+        MedicRuralPE.Medicamento medicamento =
+                gestor.buscar(codigo);
+
+        if (medicamento == null) {
+            mostrarNoEncontrado();
+            return;
+        }
+
+        int confirmar = JOptionPane.showConfirmDialog(
+                this,
+                "¿Está seguro de eliminar este producto?\n\n"
+                + "Código: " + medicamento.getCodigo()
+                + "\nNombre: " + medicamento.getNombre(),
+                "Confirmar eliminación",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+
+        if (confirmar == JOptionPane.YES_OPTION) {
+
+            boolean eliminado = gestor.eliminar(codigo);
+
+            if (eliminado) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Producto eliminado correctamente.");
+
+                mostrarInventario();
+
+            } else {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudo eliminar el producto.");
+            }
+        }
+    }
+
+    // ================= ALERTAS =================
+
+    private void mostrarAlertas() {
+
+        List<MedicRuralPE.Medicamento> lista = gestor.listar();
+
+        StringBuilder mensaje = new StringBuilder();
+
+        mensaje.append("PRODUCTOS CON STOCK BAJO\n");
+        mensaje.append("------------------------------\n");
+
+        List<MedicRuralPE.Medicamento> stockBajo =
+                MedicRuralPE.Reporte.stockBajo(lista);
+
+        if (stockBajo.isEmpty()) {
+            mensaje.append("No hay productos con stock bajo.\n");
+        } else {
+            mensaje.append(
+                    MedicRuralPE.Reporte.mostrar(stockBajo));
+        }
+
+        mensaje.append("\nPRODUCTOS AGOTADOS\n");
+        mensaje.append("------------------------------\n");
+
+        List<MedicRuralPE.Medicamento> agotados =
+                MedicRuralPE.Reporte.agotados(lista);
+
+        if (agotados.isEmpty()) {
+            mensaje.append("No hay productos agotados.\n");
+        } else {
+            mensaje.append(
+                    MedicRuralPE.Reporte.mostrar(agotados));
+        }
+
+        mensaje.append("\nPRODUCTOS PRÓXIMOS A VENCER\n");
+        mensaje.append("------------------------------\n");
+
+        List<MedicRuralPE.Medicamento> vencimientos =
+                MedicRuralPE.Reporte.proximosAVencer(lista);
+
+        if (vencimientos.isEmpty()) {
+            mensaje.append("No hay productos próximos a vencer.\n");
+        } else {
+            mensaje.append(
+                    MedicRuralPE.Reporte.mostrar(vencimientos));
+        }
+
+        JTextArea area = new JTextArea(
+                mensaje.toString(), 20, 45);
+
+        area.setEditable(false);
+
+        JOptionPane.showMessageDialog(
+                this,
+                new JScrollPane(area),
+                "Alertas del inventario",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    // ================= REPORTE GENERAL =================
+
+    private void mostrarReporte() {
+
+        String reporte =
+                MedicRuralPE.Reporte.resumen(gestor.listar());
+
+        JOptionPane.showMessageDialog(
+                this,
+                reporte,
+                "Reporte general",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    // ================= MÉTODOS AUXILIARES =================
+
     private String pedirTexto(String mensaje) {
 
-        String valor = JOptionPane.showInputDialog(this, mensaje);
+        String valor = JOptionPane.showInputDialog(
+                this, mensaje);
 
-        if (valor == null) return null;
-
-        if (valor.trim().isEmpty()) {
-            JOptionPane.showMessageDialog(
-                    this, "El campo no puede estar vacío."
-            );
+        if (valor == null) {
             return null;
         }
 
-        return valor.trim();
+        valor = valor.trim();
+
+        if (valor.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "El campo no puede estar vacío.");
+
+            return null;
+        }
+
+        return valor;
     }
 
-    // Solicita números enteros y valida el mínimo.
-    private Integer pedirNumero(String mensaje, int minimo) {
+    private Integer pedirNumero(String mensaje) {
 
-        String valor = JOptionPane.showInputDialog(this, mensaje);
+        String valor = JOptionPane.showInputDialog(
+                this, mensaje);
 
-        if (valor == null) return null;
+        if (valor == null) {
+            return null;
+        }
 
         try {
             int numero = Integer.parseInt(valor.trim());
 
-            if (numero < minimo) {
-                throw new NumberFormatException();
+            if (numero < 0) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Ingrese un número igual o mayor que cero.");
+
+                return null;
             }
 
             return numero;
 
-        } catch (NumberFormatException ex) {
-
+        } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(
                     this,
-                    "Ingrese un número entero igual o mayor que "
-                    + minimo
-            );
+                    "Debe ingresar un número válido.");
 
             return null;
         }
     }
 
-    // Presenta los errores al usuario.
-    private void mostrarError(RuntimeException ex) {
+    private void mostrarNoEncontrado() {
 
         JOptionPane.showMessageDialog(
                 this,
-                ex.getMessage(),
-                "Error del sistema",
-                JOptionPane.ERROR_MESSAGE
-        );
+                "No se encontró un producto con ese código.",
+                "Producto no encontrado",
+                JOptionPane.WARNING_MESSAGE);
+    }
+
+    private void mostrarError(Exception e) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                e.getMessage(),
+                "Error",
+                JOptionPane.ERROR_MESSAGE);
     }
 }
