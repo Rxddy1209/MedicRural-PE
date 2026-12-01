@@ -1,18 +1,21 @@
-
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
+// Sistema de gestion de inventario medico MedicRural-PE.
 public class MedicRuralPE {
 
     public static void main(String[] args) {
@@ -21,9 +24,8 @@ public class MedicRuralPE {
         });
     }
 
-    // ================= MEDICAMENTO =================
-
-    public static class Medicamento {
+    // Clase que representa un medicamento o insumo medico.
+    static class Medicamento {
 
         private String codigo;
         private String nombre;
@@ -38,24 +40,31 @@ public class MedicRuralPE {
             if (codigo == null || codigo.trim().isEmpty()
                     || nombre == null || nombre.trim().isEmpty()) {
                 throw new IllegalArgumentException(
-                        "El código y el nombre son obligatorios.");
+                        "El codigo y el nombre son obligatorios.");
             }
 
             if (stock < 0 || stockMinimo < 0) {
                 throw new IllegalArgumentException(
-                        "El stock no puede ser negativo.");
+                        "Las cantidades no pueden ser negativas.");
             }
 
-            LocalDate.parse(vencimiento);
+            try {
+                LocalDate.parse(vencimiento);
+            } catch (DateTimeParseException e) {
+                throw new IllegalArgumentException(
+                        "La fecha debe tener el formato AAAA-MM-DD.");
+            }
 
-            this.codigo = codigo.trim();
+            this.codigo = codigo.trim().toUpperCase();
             this.nombre = nombre.trim();
             this.stock = stock;
             this.stockMinimo = stockMinimo;
             this.vencimiento = vencimiento;
-            this.tipo = tipo;
+            this.tipo = (tipo == null || tipo.trim().isEmpty())
+                    ? "Medicamento" : tipo;
         }
 
+        // Getters para consultar los datos desde la interfaz grafica.
         public String getCodigo() {
             return codigo;
         }
@@ -80,91 +89,109 @@ public class MedicRuralPE {
             return tipo;
         }
 
+        // Actualiza la cantidad total del inventario.
         public void actualizarStock(int cantidad) {
             if (cantidad < 0) {
                 throw new IllegalArgumentException(
                         "El stock no puede ser negativo.");
             }
-            stock = cantidad;
+            this.stock = cantidad;
         }
 
+        // Registra el ingreso de productos.
         public void registrarEntrada(int cantidad) {
             if (cantidad <= 0) {
                 throw new IllegalArgumentException(
-                        "La cantidad debe ser mayor que cero.");
+                        "La cantidad de entrada debe ser mayor que cero.");
             }
-            stock += cantidad;
+            this.stock += cantidad;
         }
 
+        // Registra la salida de productos.
         public void registrarSalida(int cantidad) {
             if (cantidad <= 0) {
                 throw new IllegalArgumentException(
-                        "La cantidad debe ser mayor que cero.");
+                        "La cantidad de salida debe ser mayor que cero.");
             }
 
             if (cantidad > stock) {
                 throw new IllegalArgumentException(
-                        "No hay suficiente stock disponible.");
+                        "No hay stock suficiente para realizar la salida.");
             }
 
-            stock -= cantidad;
+            this.stock -= cantidad;
         }
 
+        // Verifica el estado del inventario.
         public String verificarStock() {
             if (stock == 0) {
                 return "AGOTADO";
-            } else if (stock <= stockMinimo) {
+            }
+
+            if (stock <= stockMinimo) {
                 return "STOCK BAJO";
             }
+
             return "NORMAL";
         }
 
+        // Comprueba si el producto vence en los proximos 30 dias.
         public boolean proximoAVencer() {
-            LocalDate fecha = LocalDate.parse(vencimiento);
-            long dias = ChronoUnit.DAYS.between(
-                    LocalDate.now(), fecha);
+            LocalDate fechaVencimiento = LocalDate.parse(vencimiento);
 
-            return dias >= 0 && dias <= 30;
+            long diferencia =
+                    java.time.temporal.ChronoUnit.DAYS.between(
+                            LocalDate.now(), fechaVencimiento);
+
+            return diferencia >= 0 && diferencia <= 30;
         }
 
-        public JsonElement aJson(Gson gson) {
-            return gson.toJsonTree(this);
+        // Convierte los datos del medicamento a formato JSON.
+        public JsonObject aJson() {
+            JsonObject objeto = new JsonObject();
+
+            objeto.addProperty("codigo", codigo);
+            objeto.addProperty("nombre", nombre);
+            objeto.addProperty("stock", stock);
+            objeto.addProperty("stock_minimo", stockMinimo);
+            objeto.addProperty("vencimiento", vencimiento);
+            objeto.addProperty("tipo", tipo);
+
+            return objeto;
         }
     }
 
-    // ================= ESTABLECIMIENTO =================
-
-    public static class Establecimiento {
+    // Representa el establecimiento de salud rural.
+    static class Establecimiento {
 
         private String nombre;
         private String accesibilidad;
         private int diasReserva;
 
-        public Establecimiento(String nombre,
-                String accesibilidad, int diasReserva) {
+        public Establecimiento(String nombre, String accesibilidad,
+                int diasReserva) {
+
             this.nombre = nombre;
-            this.accesibilidad = accesibilidad;
+            this.accesibilidad = accesibilidad.toLowerCase();
             this.diasReserva = diasReserva;
         }
 
-        public String getNombre() {
-            return nombre;
-        }
-
         public String calcularRiesgo() {
-            if (diasReserva <= 3
-                    || "Difícil".equalsIgnoreCase(accesibilidad)) {
+
+            if (accesibilidad.equals("baja") || diasReserva <= 3) {
                 return "ALTO";
-            } else if (diasReserva <= 7) {
+            }
+
+            if (diasReserva <= 7) {
                 return "MEDIO";
             }
+
             return "BAJO";
         }
     }
 
-    // ================= MOVIMIENTO =================
-
-    public static class Movimiento {
+    // Registra los movimientos del inventario.
+    static class Movimiento {
 
         private String codigo;
         private String tipo;
@@ -172,330 +199,394 @@ public class MedicRuralPE {
         private String fecha;
 
         public Movimiento(String codigo, String tipo, int cantidad) {
+
             this.codigo = codigo;
             this.tipo = tipo;
             this.cantidad = cantidad;
-            this.fecha = LocalDate.now().toString();
+
+            this.fecha = LocalDateTime.now().format(
+                    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
         }
 
-        public String getCodigo() {
-            return codigo;
-        }
+        public JsonObject aJson() {
+            JsonObject objeto = new JsonObject();
 
-        public String getTipo() {
-            return tipo;
-        }
+            objeto.addProperty("codigo", codigo);
+            objeto.addProperty("tipo", tipo);
+            objeto.addProperty("cantidad", cantidad);
+            objeto.addProperty("fecha", fecha);
 
-        public int getCantidad() {
-            return cantidad;
-        }
-
-        public String getFecha() {
-            return fecha;
+            return objeto;
         }
     }
 
-    // ================= FACTORY =================
-
-    public static class MedicamentoFactory {
+    // Patron Factory para crear medicamentos e insumos.
+    static class MedicamentoFactory {
 
         public static Medicamento crearMedicamento(
-                String codigo,
-                String nombre,
-                int stock,
-                int minimo,
-                String vencimiento,
-                String tipo) {
+                String codigo, String nombre, int stock,
+                int minimo, String vencimiento, String tipo) {
 
             return new Medicamento(
                     codigo, nombre, stock, minimo, vencimiento, tipo);
         }
     }
 
-    // ================= GESTOR DE INVENTARIO =================
-
-    public static class GestorInventario {
+    // Patron Singleton: mantiene una unica instancia del inventario.
+    static class GestorInventario {
 
         private static GestorInventario instancia;
 
-        private final List<Medicamento> medicamentos;
+        private final List<Medicamento> recursos;
         private final List<Movimiento> movimientos;
         private final Establecimiento establecimiento;
 
-        private final Gson gson;
-        private final Path archivo;
+        private final Path archivoDatos = Path.of("medicamentos.json");
+
+        private final Gson gson =
+                new GsonBuilder().setPrettyPrinting().create();
 
         private GestorInventario() {
 
-            medicamentos = new ArrayList<>();
+            recursos = new ArrayList<>();
             movimientos = new ArrayList<>();
 
             establecimiento = new Establecimiento(
-                    "Centro de Salud Rural",
-                    "Difícil",
-                    5);
+                    "Centro de Salud Rural Santa Rosa, Chugur, Cajamarca",
+                    "media", 7);
 
-            gson = new GsonBuilder()
-                    .setPrettyPrinting()
-                    .create();
-
-            archivo = Path.of("medicamentos.json");
-
-            cargar();
+            cargarDatos();
         }
 
-        public static GestorInventario obtenerInstancia() {
+        public static synchronized GestorInventario obtenerInstancia() {
+
             if (instancia == null) {
                 instancia = new GestorInventario();
             }
+
             return instancia;
         }
 
-        public Establecimiento getEstablecimiento() {
-            return establecimiento;
-        }
-
-        public List<Medicamento> listar() {
-            return new ArrayList<>(medicamentos);
-        }
-
-        public List<Movimiento> getMovimientos() {
-            return new ArrayList<>(movimientos);
-        }
-
+        // Busca un producto por su codigo.
         public Medicamento buscar(String codigo) {
 
-            for (Medicamento medicamento : medicamentos) {
-                if (medicamento.getCodigo()
-                        .equalsIgnoreCase(codigo.trim())) {
-                    return medicamento;
+            String codigoNormalizado =
+                    codigo.trim().toUpperCase();
+
+            for (Medicamento recurso : recursos) {
+                if (recurso.codigo.equals(codigoNormalizado)) {
+                    return recurso;
                 }
             }
 
             return null;
         }
 
-        public boolean agregar(Medicamento medicamento) {
+        // Agrega un nuevo producto.
+        public void agregar(Medicamento recurso) {
 
-            if (medicamento == null) {
-                return false;
+            if (buscar(recurso.codigo) != null) {
+                throw new IllegalArgumentException(
+                        "Ya existe un producto con ese codigo.");
             }
 
-            if (buscar(medicamento.getCodigo()) != null) {
-                return false;
-            }
-
-            medicamentos.add(medicamento);
-            guardar();
-
-            return true;
+            recursos.add(recurso);
+            guardarDatos();
         }
 
-        // NUEVA FUNCIÓN: ELIMINAR PRODUCTO
-
+        // Elimina un producto por su codigo.
         public boolean eliminar(String codigo) {
 
-            Medicamento medicamento = buscar(codigo);
+            Medicamento recurso = buscar(codigo);
 
-            if (medicamento == null) {
+            if (recurso == null) {
                 return false;
             }
 
-            medicamentos.remove(medicamento);
-            guardar();
-
+            recursos.remove(recurso);
+            guardarDatos();
             return true;
         }
 
-        public Medicamento actualizar(String codigo, int cantidad) {
+        // Actualiza el stock total.
+        public Medicamento actualizar(String codigo, int nuevaCantidad) {
 
-            Medicamento medicamento = buscar(codigo);
+            Medicamento recurso = buscar(codigo);
 
-            if (medicamento == null) {
-                return null;
+            if (recurso == null) {
+                throw new IllegalArgumentException(
+                        "No se encontro el producto.");
             }
 
-            medicamento.actualizarStock(cantidad);
-            guardar();
+            recurso.actualizarStock(nuevaCantidad);
+            guardarDatos();
 
-            return medicamento;
+            return recurso;
         }
 
+        // Registra una entrada de productos.
         public Medicamento entrada(String codigo, int cantidad) {
 
-            Medicamento medicamento = buscar(codigo);
+            Medicamento recurso = buscar(codigo);
 
-            if (medicamento == null) {
-                return null;
+            if (recurso == null) {
+                throw new IllegalArgumentException(
+                        "No se encontro el producto.");
             }
 
-            medicamento.registrarEntrada(cantidad);
+            recurso.registrarEntrada(cantidad);
 
-            movimientos.add(new Movimiento(
-                    codigo, "ENTRADA", cantidad));
+            movimientos.add(
+                    new Movimiento(codigo, "ENTRADA", cantidad));
 
-            guardar();
+            guardarDatos();
 
-            return medicamento;
+            return recurso;
         }
 
+        // Registra una salida de productos.
         public Medicamento salida(String codigo, int cantidad) {
 
-            Medicamento medicamento = buscar(codigo);
+            Medicamento recurso = buscar(codigo);
 
-            if (medicamento == null) {
-                return null;
+            if (recurso == null) {
+                throw new IllegalArgumentException(
+                        "No se encontro el producto.");
             }
 
-            medicamento.registrarSalida(cantidad);
+            recurso.registrarSalida(cantidad);
 
-            movimientos.add(new Movimiento(
-                    codigo, "SALIDA", cantidad));
+            movimientos.add(
+                    new Movimiento(codigo, "SALIDA", cantidad));
 
-            guardar();
+            guardarDatos();
 
-            return medicamento;
+            return recurso;
         }
 
-        private void guardar() {
+        public List<Medicamento> listar() {
+            return recursos;
+        }
+
+        public List<Movimiento> getMovimientos() {
+            return movimientos;
+        }
+
+        public Establecimiento getEstablecimiento() {
+            return establecimiento;
+        }
+
+        // Guarda el inventario y los movimientos en JSON.
+        public void guardarDatos() {
+
+            JsonObject datos = new JsonObject();
+
+            JsonArray medicamentosJson = new JsonArray();
+
+            for (Medicamento recurso : recursos) {
+                medicamentosJson.add(recurso.aJson());
+            }
+
+            JsonArray movimientosJson = new JsonArray();
+
+            for (Movimiento movimiento : movimientos) {
+                movimientosJson.add(movimiento.aJson());
+            }
+
+            datos.add("medicamentos", medicamentosJson);
+            datos.add("movimientos", movimientosJson);
 
             try {
-                String json = gson.toJson(medicamentos);
-                Files.writeString(archivo, json);
+                Files.writeString(
+                        archivoDatos, gson.toJson(datos));
 
             } catch (IOException e) {
                 throw new RuntimeException(
-                        "No se pudo guardar el inventario.", e);
+                        "No se pudieron guardar los datos: "
+                        + e.getMessage());
             }
         }
 
-        private void cargar() {
+        // Carga los datos almacenados.
+        public void cargarDatos() {
 
-            if (!Files.exists(archivo)) {
+            if (!Files.exists(archivoDatos)) {
+
+                recursos.add(MedicamentoFactory.crearMedicamento(
+                        "M001", "Paracetamol", 100, 20,
+                        "2027-12-31", "Medicamento"));
+
+                recursos.add(MedicamentoFactory.crearMedicamento(
+                        "M002", "Amoxicilina", 10, 20,
+                        "2027-06-30", "Medicamento"));
+
+                recursos.add(MedicamentoFactory.crearMedicamento(
+                        "I001", "Guantes descartables", 0, 30,
+                        "2028-01-31", "Insumo medico"));
+
+                guardarDatos();
                 return;
             }
 
             try {
-                String contenido = Files.readString(archivo);
 
-                if (contenido.trim().isEmpty()) {
-                    return;
+                String contenido = Files.readString(archivoDatos);
+
+                JsonObject datos =
+                        JsonParser.parseString(contenido)
+                                .getAsJsonObject();
+
+                JsonArray medicamentosJson =
+                        datos.getAsJsonArray("medicamentos");
+
+                if (medicamentosJson != null) {
+
+                    for (int i = 0; i < medicamentosJson.size(); i++) {
+
+                        JsonObject item =
+                                medicamentosJson.get(i).getAsJsonObject();
+
+                        String tipo = item.has("tipo")
+                                ? item.get("tipo").getAsString()
+                                : "Medicamento";
+
+                        recursos.add(
+                                MedicamentoFactory.crearMedicamento(
+                                        item.get("codigo").getAsString(),
+                                        item.get("nombre").getAsString(),
+                                        item.get("stock").getAsInt(),
+                                        item.get("stock_minimo").getAsInt(),
+                                        item.get("vencimiento").getAsString(),
+                                        tipo));
+                    }
                 }
 
-                JsonArray datos = JsonParser
-                        .parseString(contenido)
-                        .getAsJsonArray();
+                JsonArray movimientosJson =
+                        datos.getAsJsonArray("movimientos");
 
-                for (JsonElement elemento : datos) {
+                if (movimientosJson != null) {
 
-                    Medicamento medicamento = gson.fromJson(
-                            elemento, Medicamento.class);
+                    for (int i = 0; i < movimientosJson.size(); i++) {
 
-                    if (medicamento != null) {
-                        medicamentos.add(medicamento);
+                        JsonObject item =
+                                movimientosJson.get(i).getAsJsonObject();
+
+                        Movimiento movimiento = new Movimiento(
+                                item.get("codigo").getAsString(),
+                                item.get("tipo").getAsString(),
+                                item.get("cantidad").getAsInt());
+
+                        movimiento.fecha =
+                                item.get("fecha").getAsString();
+
+                        movimientos.add(movimiento);
                     }
                 }
 
             } catch (Exception e) {
-                System.out.println(
-                        "Error al cargar inventario: "
+
+                throw new RuntimeException(
+                        "No se pudo cargar el inventario: "
                         + e.getMessage());
             }
         }
     }
 
-    // ================= REPORTES =================
+    // Clase encargada de generar consultas y reportes.
+    static class Reporte {
 
-    public static class Reporte {
-
+        // Productos con stock bajo.
         public static List<Medicamento> stockBajo(
-                List<Medicamento> lista) {
+                List<Medicamento> recursos) {
 
-            List<Medicamento> resultado = new ArrayList<>();
-
-            for (Medicamento medicamento : lista) {
-                if (medicamento.getStock() > 0
-                        && medicamento.getStock()
-                        <= medicamento.getStockMinimo()) {
-                    resultado.add(medicamento);
-                }
-            }
-
-            return resultado;
+            return recursos.stream()
+                    .filter(r -> r.verificarStock()
+                            .equals("STOCK BAJO"))
+                    .collect(Collectors.toList());
         }
 
+        // Productos agotados.
         public static List<Medicamento> agotados(
-                List<Medicamento> lista) {
+                List<Medicamento> recursos) {
 
-            List<Medicamento> resultado = new ArrayList<>();
-
-            for (Medicamento medicamento : lista) {
-                if (medicamento.getStock() == 0) {
-                    resultado.add(medicamento);
-                }
-            }
-
-            return resultado;
+            return recursos.stream()
+                    .filter(r -> r.verificarStock()
+                            .equals("AGOTADO"))
+                    .collect(Collectors.toList());
         }
 
+        // Productos proximos a vencer.
         public static List<Medicamento> proximosAVencer(
-                List<Medicamento> lista) {
+                List<Medicamento> recursos) {
 
-            List<Medicamento> resultado = new ArrayList<>();
-
-            for (Medicamento medicamento : lista) {
-                if (medicamento.proximoAVencer()) {
-                    resultado.add(medicamento);
-                }
-            }
-
-            return resultado;
+            return recursos.stream()
+                    .filter(Medicamento::proximoAVencer)
+                    .collect(Collectors.toList());
         }
 
+        // Obtiene los nombres de los productos.
         public static List<String> nombres(
-                List<Medicamento> lista) {
+                List<Medicamento> recursos) {
 
-            List<String> resultado = new ArrayList<>();
-
-            for (Medicamento medicamento : lista) {
-                resultado.add(medicamento.getNombre());
-            }
-
-            return resultado;
+            return recursos.stream()
+                    .map(r -> r.nombre)
+                    .collect(Collectors.toList());
         }
 
-        public static String mostrar(List<Medicamento> lista) {
+        // Muestra los productos en consola.
+        public static void mostrar(List<Medicamento> recursos) {
 
-            StringBuilder texto = new StringBuilder();
-
-            for (Medicamento medicamento : lista) {
-                texto.append(medicamento.getCodigo())
-                        .append(" - ")
-                        .append(medicamento.getNombre())
-                        .append(" - Stock: ")
-                        .append(medicamento.getStock())
-                        .append("\n");
+            if (recursos.isEmpty()) {
+                System.out.println(
+                        "No hay productos para mostrar.");
+                return;
             }
 
-            return texto.toString();
+            System.out.printf("%n%-8s %-25s %8s %12s %-12s%n",
+                    "CODIGO", "PRODUCTO", "STOCK",
+                    "MINIMO", "ESTADO");
+
+            System.out.println("-".repeat(70));
+
+            for (Medicamento r : recursos) {
+
+                String nombreCorto = r.nombre.length() > 25
+                        ? r.nombre.substring(0, 25)
+                        : r.nombre;
+
+                System.out.printf("%-8s %-25s %8d %12d %-12s%n",
+                        r.codigo, nombreCorto, r.stock,
+                        r.stockMinimo, r.verificarStock());
+            }
         }
 
-        public static String resumen(List<Medicamento> lista) {
+        // Genera un resumen general del inventario.
+        public static void resumen(GestorInventario gestor) {
 
-            int unidades = 0;
+            System.out.println(
+                    "\n========== REPORTE GENERAL ==========");
 
-            for (Medicamento medicamento : lista) {
-                unidades += medicamento.getStock();
-            }
+            System.out.println(
+                    "Total de productos: "
+                    + gestor.recursos.size());
 
-            return "Productos registrados: " + lista.size()
-                    + "\nUnidades disponibles: " + unidades
-                    + "\nProductos con stock bajo: "
-                    + stockBajo(lista).size()
-                    + "\nProductos agotados: "
-                    + agotados(lista).size()
-                    + "\nPróximos a vencer: "
-                    + proximosAVencer(lista).size();
+            System.out.println(
+                    "Stock bajo: "
+                    + stockBajo(gestor.recursos).size());
+
+            System.out.println(
+                    "Agotados: "
+                    + agotados(gestor.recursos).size());
+
+            System.out.println(
+                    "Proximos a vencer (30 dias): "
+                    + proximosAVencer(gestor.recursos).size());
+
+            System.out.println(
+                    "Riesgo del establecimiento: "
+                    + gestor.establecimiento.calcularRiesgo());
+
+            mostrar(gestor.recursos);
         }
     }
 }
